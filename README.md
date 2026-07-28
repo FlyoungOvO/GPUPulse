@@ -8,6 +8,12 @@ GPUPulse 是一个原生 macOS 菜单栏小工具。点击顶部的 `GPU 空闲�
 
 它不会预置任何服务器，也不会把开发者的服务器信息放进应用。首次启动后，只需添加你自己 `~/.ssh/config` 中的 `Host` 别名。
 
+<p align="center">
+  <img src="docs/images/gpupulse-overview.jpg" width="420" alt="GPUPulse 菜单栏 GPU 监控界面">
+  <br>
+  <sub>界面展示使用模拟服务器数据</sub>
+</p>
+
 ## 功能
 
 - 在菜单栏直接显示空闲 GPU 数量；
