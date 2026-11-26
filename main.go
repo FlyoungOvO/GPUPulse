@@ -42,10 +42,10 @@ func (a *app) openSettings() {
 		a.suggestions = sshAliases()
 		a.settings = mygo.NewWindow(mygo.WindowOptions{
 			Title:     "GPUPulse 设置",
-			Width:     408,
-			Height:    580,
-			MinWidth:  360,
-			MinHeight: 400,
+			Width:     424,
+			Height:    650,
+			MinWidth:  380,
+			MinHeight: 420,
 			Content:   ui.View(a.settingsView),
 		})
 		a.settings.OnClosed(func() { a.settings = nil })

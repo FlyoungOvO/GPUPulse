@@ -2,139 +2,189 @@ package main
 
 import (
 	"math"
+	"os"
+	"sync"
 
 	"github.com/egoist/mygo/plugins/sfsymbols"
 	"github.com/egoist/mygo/ui"
 )
 
-type tone struct {
-	ink   ui.Color
-	led   ui.Color
-	wash  ui.Color
-	hover ui.Color
-	rim   ui.Color
+const roundedFontFamily = "GPUPulseRounded"
+
+var (
+	roundedOnce sync.Once
+	roundedFont string
+)
+
+func ensureFonts() string {
+	roundedOnce.Do(func() {
+		for _, p := range []string{
+			"/System/Library/Fonts/SFNSRounded.ttf",
+			"/System/Library/Fonts/SFCompactRounded.ttf",
+		} {
+			if data, err := os.ReadFile(p); err == nil {
+				if ui.RegisterFont(data, roundedFontFamily) == nil {
+					roundedFont = roundedFontFamily
+					return
+				}
+			}
+		}
+	})
+	return roundedFont
+}
+
+func roundedNum(el ui.Element) ui.Element {
+	if f := ensureFonts(); f != "" {
+		el.Font(f)
+	}
+	return el.FontFeatures("tnum")
 }
 
 type palette struct {
-	dark     bool
-	vibrant  bool
-	canvas   ui.Color
-	bay      ui.Color
-	bayHover ui.Color
-	well     ui.Color
-	pill     ui.Color
-	hairline ui.Color
-	rim      ui.Color
-	text     ui.Color
-	textSub  ui.Color
-	textMute ui.Color
-	accent   ui.Color
-	shadow   ui.Color
-	tones    [3]tone
-	stale    tone
+	dark    bool
+	vibrant bool
+
+	// Luminous modern surfaces
+	canvas    ui.Color
+	auraLeft  ui.Color
+	auraRight ui.Color
+	card      ui.Color
+	cardRim   ui.Color
+	cardShad  ui.Color
+	tileHover ui.Color
+	ringTrack ui.Color
+	well      ui.Color
+	pill      ui.Color
+	hairline  ui.Color
+
+	// Crisp modern ink
+	ink     ui.Color
+	inkSub  ui.Color
+	inkMute ui.Color
+
+	// Modern jewel-like Oklab gradient accents
+	// Free: fresh emerald-mint to aqua-teal
+	freeA    ui.Color
+	freeB    ui.Color
+	freeInk  ui.Color
+	freeGlow ui.Color
+	freeSoft ui.Color
+
+	// Occupied (VRAM held): cool Apple iris-indigo to periwinkle
+	memA    ui.Color
+	memB    ui.Color
+	memInk  ui.Color
+	memSoft ui.Color
+
+	// Active compute: vibrant Apple Fitness coral to warm tangerine
+	actA    ui.Color
+	actB    ui.Color
+	actInk  ui.Color
+	actSoft ui.Color
+
+	// Stale / offline
+	staleBar ui.Color
+	staleInk ui.Color
+
+	accent ui.Color
 }
 
 func pal(c *ui.Context) palette {
 	dark := c.Theme().Dark
 	vibrant := c.Vibrancy()
 	if dark {
+		card := ui.RGBA(255, 255, 255, 0.055)
+		if !vibrant {
+			card = ui.Hex("#1A1D26")
+		}
 		return palette{
-			dark:     true,
-			vibrant:  vibrant,
-			canvas:   ui.Hex("#121418"),
-			bay:      ui.RGBA(255, 255, 255, 0.045),
-			bayHover: ui.RGBA(255, 255, 255, 0.095),
-			well:     ui.RGBA(255, 255, 255, 0.065),
-			pill:     ui.RGBA(255, 255, 255, 0.14),
-			hairline: ui.RGBA(255, 255, 255, 0.08),
-			rim:      ui.RGBA(255, 255, 255, 0.10),
-			text:     ui.Hex("#F3F5F8"),
-			textSub:  ui.Hex("#A5AEBC"),
-			textMute: ui.Hex("#6F7887"),
-			accent:   ui.Hex("#0A84FF"),
-			shadow:   ui.RGBA(0, 0, 0, 0.30),
-			tones: [3]tone{
-				free: {
-					ink:   ui.Hex("#34D399"),
-					led:   ui.Hex("#10B981"),
-					wash:  ui.Hex("#10B981").Alpha(0.11),
-					hover: ui.Hex("#10B981").Alpha(0.20),
-					rim:   ui.Hex("#34D399").Alpha(0.26),
-				},
-				reserved: {
-					ink:   ui.Hex("#FBBF24"),
-					led:   ui.Hex("#F59E0B"),
-					wash:  ui.Hex("#F59E0B").Alpha(0.24),
-					hover: ui.Hex("#F59E0B").Alpha(0.32),
-					rim:   ui.Hex("#FBBF24").Alpha(0.24),
-				},
-				active: {
-					ink:   ui.Hex("#FDA4AF"),
-					led:   ui.Hex("#F43F5E"),
-					wash:  ui.Hex("#F43F5E").Alpha(0.26),
-					hover: ui.Hex("#F43F5E").Alpha(0.34),
-					rim:   ui.Hex("#FB7185").Alpha(0.28),
-				},
-			},
-			stale: tone{
-				ink:   ui.Hex("#7E8796"),
-				led:   ui.Hex("#64748B"),
-				wash:  ui.RGBA(255, 255, 255, 0.07),
-				hover: ui.RGBA(255, 255, 255, 0.12),
-				rim:   ui.RGBA(255, 255, 255, 0.09),
-			},
+			dark:      true,
+			vibrant:   vibrant,
+			canvas:    ui.Hex("#10121A"),
+			auraLeft:  ui.Hex("#10B981").Alpha(0.14),
+			auraRight: ui.Hex("#6366F1").Alpha(0.14),
+			card:      card,
+			cardRim:   ui.RGBA(255, 255, 255, 0.095),
+			cardShad:  ui.RGBA(0, 0, 0, 0.28),
+			tileHover: ui.RGBA(255, 255, 255, 0.075),
+			ringTrack: ui.RGBA(255, 255, 255, 0.11),
+			well:      ui.RGBA(255, 255, 255, 0.08),
+			pill:      ui.RGBA(255, 255, 255, 0.16),
+			hairline:  ui.RGBA(255, 255, 255, 0.08),
+
+			ink:     ui.Hex("#F6F7FB"),
+			inkSub:  ui.Hex("#AEB6C7"),
+			inkMute: ui.Hex("#788296"),
+
+			freeA:    ui.Hex("#34D399"),
+			freeB:    ui.Hex("#14B8A6"),
+			freeInk:  ui.Hex("#34D399"),
+			freeGlow: ui.Hex("#10B981").Alpha(0.26),
+			freeSoft: ui.Hex("#10B981").Alpha(0.15),
+
+			memA:    ui.Hex("#818CF8"),
+			memB:    ui.Hex("#60A5FA"),
+			memInk:  ui.Hex("#A5B4FC"),
+			memSoft: ui.Hex("#6366F1").Alpha(0.16),
+
+			actA:    ui.Hex("#FB7185"),
+			actB:    ui.Hex("#FB923C"),
+			actInk:  ui.Hex("#FDA4AF"),
+			actSoft: ui.Hex("#F43F5E").Alpha(0.16),
+
+			staleBar: ui.Hex("#64748B"),
+			staleInk: ui.Hex("#8B95A8"),
+			accent:   ui.Hex("#38BDF8"),
 		}
 	}
 
+	card := ui.Hex("#FFFFFF")
+	if vibrant {
+		card = ui.RGBA(255, 255, 255, 0.76)
+	}
 	return palette{
-		dark:     false,
-		vibrant:  vibrant,
-		canvas:   ui.Hex("#F6F7F9"),
-		bay:      ui.RGBA(11, 13, 18, 0.04),
-		bayHover: ui.RGBA(11, 13, 18, 0.075),
-		well:     ui.RGBA(11, 13, 18, 0.055),
-		pill:     ui.Hex("#FFFFFF"),
-		hairline: ui.RGBA(11, 13, 18, 0.08),
-		rim:      ui.RGBA(11, 13, 18, 0.09),
-		text:     ui.Hex("#0B0D12"),
-		textSub:  ui.Hex("#475161"),
-		textMute: ui.Hex("#737D8E"),
+		dark:      false,
+		vibrant:   vibrant,
+		canvas:    ui.Hex("#F4F6FA"),
+		auraLeft:  ui.Hex("#34D399").Alpha(0.13),
+		auraRight: ui.Hex("#818CF8").Alpha(0.11),
+		card:      card,
+		cardRim:   ui.RGBA(255, 255, 255, 0.85),
+		cardShad:  ui.RGBA(15, 23, 42, 0.055),
+		tileHover: ui.RGBA(15, 23, 42, 0.045),
+		ringTrack: ui.RGBA(15, 23, 42, 0.085),
+		well:      ui.RGBA(15, 23, 42, 0.055),
+		pill:      ui.Hex("#FFFFFF"),
+		hairline:  ui.RGBA(15, 23, 42, 0.07),
+
+		ink:     ui.Hex("#111827"),
+		inkSub:  ui.Hex("#4B5563"),
+		inkMute: ui.Hex("#818A9A"),
+
+		freeA:    ui.Hex("#34D399"),
+		freeB:    ui.Hex("#0D9488"),
+		freeInk:  ui.Hex("#059669"),
+		freeGlow: ui.Hex("#10B981").Alpha(0.24),
+		freeSoft: ui.Hex("#10B981").Alpha(0.11),
+
+		memA:    ui.Hex("#6366F1"),
+		memB:    ui.Hex("#3B82F6"),
+		memInk:  ui.Hex("#4F46E5"),
+		memSoft: ui.Hex("#6366F1").Alpha(0.10),
+
+		actA:    ui.Hex("#F43F5E"),
+		actB:    ui.Hex("#F97316"),
+		actInk:  ui.Hex("#E11D48"),
+		actSoft: ui.Hex("#F43F5E").Alpha(0.10),
+
+		staleBar: ui.Hex("#94A3B8"),
+		staleInk: ui.Hex("#64748B"),
 		accent:   ui.Hex("#007AFF"),
-		shadow:   ui.RGBA(11, 13, 18, 0.08),
-		tones: [3]tone{
-			free: {
-				ink:   ui.Hex("#047857"),
-				led:   ui.Hex("#10B981"),
-				wash:  ui.Hex("#10B981").Alpha(0.095),
-				hover: ui.Hex("#10B981").Alpha(0.17),
-				rim:   ui.Hex("#10B981").Alpha(0.24),
-			},
-			reserved: {
-				ink:   ui.Hex("#B45309"),
-				led:   ui.Hex("#F59E0B"),
-				wash:  ui.Hex("#F59E0B").Alpha(0.20),
-				hover: ui.Hex("#F59E0B").Alpha(0.28),
-				rim:   ui.Hex("#D97706").Alpha(0.22),
-			},
-			active: {
-				ink:   ui.Hex("#BE123C"),
-				led:   ui.Hex("#F43F5E"),
-				wash:  ui.Hex("#F43F5E").Alpha(0.18),
-				hover: ui.Hex("#F43F5E").Alpha(0.26),
-				rim:   ui.Hex("#E11D48").Alpha(0.24),
-			},
-		},
-		stale: tone{
-			ink:   ui.Hex("#64748B"),
-			led:   ui.Hex("#94A3B8"),
-			wash:  ui.RGBA(11, 13, 18, 0.07),
-			hover: ui.RGBA(11, 13, 18, 0.11),
-			rim:   ui.RGBA(11, 13, 18, 0.09),
-		},
 	}
 }
 
 func setupRoot(c *ui.Context) palette {
+	ensureFonts()
 	p := pal(c)
 	if p.vibrant {
 		c.Root().Background(ui.Transparent)
@@ -144,47 +194,73 @@ func setupRoot(c *ui.Context) palette {
 	return p
 }
 
+// paintAmbientAura adds a soft, modern Apple-Weather-style luminous mesh glow across the top.
+func paintAmbientAura(pt *ui.Painter, r ui.Rect, leftCol, rightCol ui.Color) {
+	pt.FillRadialGradient(r, ui.RadialGradient{
+		Center: ui.Point{X: 0.16, Y: 0.0},
+		Radius: r.W * 0.68,
+		Oklab:  true,
+		Stops:  []ui.GradientStop{{Color: leftCol, At: 0}, {Color: leftCol.Alpha(0), At: 1}},
+	}, 0)
+	pt.FillRadialGradient(r, ui.RadialGradient{
+		Center: ui.Point{X: 0.86, Y: 0.05},
+		Radius: r.W * 0.62,
+		Oklab:  true,
+		Stops:  []ui.GradientStop{{Color: rightCol, At: 0}, {Color: rightCol.Alpha(0), At: 1}},
+	}, 0)
+}
+
+func glassCard(c *ui.Context, p palette) ui.Element {
+	el := ui.Column(c).Radius(16).Background(p.card)
+	if p.dark {
+		el.Border(1, p.cardRim)
+	} else {
+		el.Border(1, ui.RGBA(15, 23, 42, 0.055)).Shadow(0, 2, 10, 0, p.cardShad)
+	}
+	return el
+}
+
 func hairline(c *ui.Context, p palette) {
 	ui.Box(c).FillWidth().Height(1).Background(p.hairline)
 }
 
 func muted(c *ui.Context, p palette, s string) ui.Element {
-	return ui.Text(c, s).FontSize(11.5).TextColor(p.textMute)
+	return ui.Text(c, s).FontSize(11.5).TextColor(p.inkMute)
 }
 
-func iconBtn(c *ui.Context, p palette, symbol, label string, size float32) ui.Element {
-	b := ui.ButtonBase(c).Size(size, size).Center().Radius(6).Label(label).Tooltip(label)
-	fg := p.textMute
+func circleIconBtn(c *ui.Context, p palette, symbol, label string, size float32) ui.Element {
+	b := ui.ButtonBase(c).Size(size, size).Center().Radius(size / 2).Label(label).Tooltip(label)
+	fg := p.inkSub
 	if b.Pressed() {
 		b.Background(p.well)
-		fg = p.text
+		fg = p.ink
 	} else if b.Hovered() || b.FocusVisible() {
-		b.Background(p.bayHover)
-		fg = p.text
+		b.Background(p.tileHover)
+		fg = p.ink
 	}
 	b.Children(func() {
-		sfsymbols.Symbol(c, symbol).Size(size * 0.52).Weight(sfsymbols.Medium).Color(fg)
+		sfsymbols.Symbol(c, symbol).Size(size * 0.48).Weight(sfsymbols.Medium).Color(fg)
 	})
 	return b
 }
 
-func flatAction(c *ui.Context, p palette, symbol, text, label string, active bool) ui.Element {
+func pillAction(c *ui.Context, p palette, symbol, text, label string, active bool) ui.Element {
 	if label == "" {
 		label = text
 	}
-	bg := p.bay
-	fg := p.textSub
+	bg := p.well
+	fg := p.inkSub
 	if active {
-		bg = p.tones[free].wash
-		fg = p.tones[free].ink
+		bg = p.freeSoft
+		fg = p.freeInk
 	}
-	b := ui.ButtonBase(c).Height(24).Padding(0, 9).Radius(6).Center().Label(label)
+	b := ui.ButtonBase(c).Height(26).Padding(0, 10).Radius(13).Center().Label(label)
 	if b.Hovered() || b.FocusVisible() {
 		if active {
-			bg = p.tones[free].hover
+			bg = p.freeGlow
 		} else {
-			bg = p.bayHover
-			fg = p.text
+			bg = p.tileHover
+			fg = p.ink
 		}
 	}
 	b.Background(bg)
@@ -193,36 +269,36 @@ func flatAction(c *ui.Context, p palette, symbol, text, label string, active boo
 			if symbol != "" {
 				sfsymbols.Symbol(c, symbol).Size(10.5).Weight(sfsymbols.Semibold).Color(fg)
 			}
-			ui.Text(c, text).FontSize(11.5).FontWeight(560).TextColor(fg)
+			ui.Text(c, text).FontSize(11.5).FontWeight(580).TextColor(fg)
 		})
 	})
 	return b
 }
 
-func compactSegmented(c *ui.Context, p palette, selected *int, label string, fillEqually bool, items ...string) ui.Element {
+func pillSegmented(c *ui.Context, p palette, selected *int, label string, fillEqually bool, items ...string) ui.Element {
 	seg := ui.SegmentedBase(c, selected, len(items))
-	track := seg.Track.Padding(2).Radius(7).Background(p.well).Gap(1).Label(label)
+	track := seg.Track.Padding(2.5).Radius(12).Background(p.well).Gap(2).Label(label)
 	if fillEqually {
 		track.FillWidth()
 	}
 	track.Children(func() {
 		for i, text := range items {
 			chosen := *selected == i
-			item := seg.Segment(i).Height(20).Padding(0, 8).Radius(5).Center().Label(text)
+			item := seg.Segment(i).Height(21).Padding(0, 10).Radius(9.5).Center().Label(text)
 			if fillEqually {
 				item.Grow(1).Basis(0)
 			}
-			fg := p.textMute
-			weight := 500
+			fg := p.inkMute
+			weight := 520
 			if chosen {
 				item.Background(p.pill)
 				if !p.dark {
-					item.Shadow(0, 0.5, 1.5, 0, p.shadow)
+					item.Shadow(0, 1, 3, 0, p.cardShad)
 				}
-				fg = p.text
+				fg = p.ink
 				weight = 620
 			} else if item.Hovered() {
-				fg = p.textSub
+				fg = p.inkSub
 			}
 			item.Children(func() {
 				ui.Text(c, text).FontSize(11).FontWeight(weight).TextColor(fg)
@@ -255,39 +331,47 @@ func brandMark(c *ui.Context, size float32, color ui.Color) {
 	})
 }
 
-func spectrumLine(c *ui.Context, p palette, v summary) {
-	ui.Box(c).FillWidth().Height(3).Draw(func(pt *ui.Painter, r ui.Rect) {
-		rad := r.H / 2
-		pt.Fill(r, p.well, rad)
-		if v.total <= 0 {
-			return
+// strokeArc draws a smooth anti-aliased circular arc with rounded caps (Apple Watch Ring feel).
+func strokeArc(pt *ui.Painter, cx, cy, radius, startRad, sweepRad, strokeW float32, fromCol, toCol ui.Color) {
+	if sweepRad <= 0.01 {
+		return
+	}
+	steps := max(12, int(sweepRad/(math.Pi/24)))
+	var path ui.Path
+	for i := 0; i <= steps; i++ {
+		a := float64(startRad) + float64(sweepRad)*float64(i)/float64(steps)
+		x := cx + radius*float32(math.Cos(a))
+		y := cy + radius*float32(math.Sin(a))
+		if i == 0 {
+			path.MoveTo(x, y)
+		} else {
+			path.LineTo(x, y)
 		}
-		type seg struct {
-			count int
-			color ui.Color
+	}
+	pt.StrokePathGradient(path.Cap(ui.RoundCap), strokeW, ui.LinearGradient{
+		From:  fromCol,
+		To:    toCol,
+		Angle: 135,
+		Oklab: true,
+	})
+}
+
+// heroRing draws a delicate, jewel-like Apple Fitness-inspired fleet availability ring.
+func heroRing(c *ui.Context, p palette, v summary) {
+	pct := "—"
+	var frac float32
+	if v.total > 0 {
+		frac = float32(v.counts[free]) / float32(v.total)
+		pct = percentage(v.counts[free], v.total)
+	}
+	ui.Box(c).Size(44, 44).Center().Draw(func(pt *ui.Painter, r ui.Rect) {
+		cx, cy := r.X+r.W/2, r.Y+r.H/2
+		rad := r.W/2 - 3.5
+		pt.Stroke(ui.Rect{X: cx - rad, Y: cy - rad, W: rad * 2, H: rad * 2}, p.ringTrack, rad, 4.2)
+		if v.total > 0 && frac > 0.005 {
+			strokeArc(pt, cx, cy, rad, -math.Pi/2, 2*math.Pi*min(0.995, frac), 4.2, p.freeA, p.freeB)
 		}
-		var segs []seg
-		for i := range 3 {
-			if v.counts[i] > 0 {
-				segs = append(segs, seg{count: v.counts[i], color: p.tones[i].led})
-			}
-		}
-		if len(segs) == 0 {
-			return
-		}
-		const gap = float32(2)
-		usable := max(0, r.W-gap*float32(len(segs)-1))
-		x := r.X
-		for i, s := range segs {
-			w := usable * float32(s.count) / float32(v.total)
-			if i == len(segs)-1 {
-				w = max(0, r.X+r.W-x)
-			}
-			if w < 3 && usable >= 3 {
-				w = 3
-			}
-			pt.Fill(ui.Rect{X: x, Y: r.Y, W: w, H: r.H}, s.color, rad)
-			x += w + gap
-		}
+	}).Children(func() {
+		roundedNum(ui.Text(c, pct).FontSize(11).FontWeight(700).TextColor(p.ink))
 	})
 }

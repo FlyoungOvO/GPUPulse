@@ -315,21 +315,21 @@ func (a *app) panelHeight() int {
 		return 378
 	}
 	if len(a.servers) == 0 {
-		return 236
+		return 264
 	}
-	h := 98
+	h := 162
 	for _, host := range a.prefs.hosts {
 		s := a.servers[host]
 		rows := 1
 		if s != nil && len(s.gpus) > 8 {
 			rows = (len(s.gpus) + 7) / 8
 		}
-		h += 38 + rows*42
+		h += 48 + rows*49
 		if s != nil && s.err != nil {
-			h += 34
+			h += 38
 		}
 	}
-	return min(460, max(200, h))
+	return min(540, max(240, h))
 }
 
 func (a *app) syncPanelSize() {
