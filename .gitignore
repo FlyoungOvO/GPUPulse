@@ -1,6 +1,4 @@
-.build/
-.swiftpm/
 dist/
-DerivedData/
+GPUPulse
 .DS_Store
 *.zip

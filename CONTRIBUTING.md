@@ -5,7 +5,7 @@
 ## 开发环境
 
 - macOS 14 或更高版本；
-- 带 macOS 26 SDK 的 Xcode Command Line Tools；
+- Go 1.27.3 或更高版本和 Xcode Command Line Tools；
 - 一台可通过免密 SSH 访问、并安装了 `nvidia-smi` 的 NVIDIA GPU 服务器（仅集成测试需要）。
 
 ## 提交代码
@@ -15,7 +15,7 @@
 3. 运行核心检查：
 
    ```bash
-   swift run GPUPulseCoreChecks
+   go test ./...
    ```
 
 4. 验证应用可以构建和启动：
@@ -30,7 +30,7 @@
 
 - 优先使用 macOS 系统能力，避免不必要的第三方依赖；
 - SSH 查询必须保持非交互、只读，并设置明确超时；
-- macOS 14–25 必须保留可用的非 Liquid Glass 回退界面；
-- 新的解析与状态判定逻辑应在 `GPUPulseCoreChecks` 中添加覆盖。
+- 菜单栏与详情面板须在浅色和深色外观中可读；
+- 新的解析与状态判定逻辑应在对应的 Go 测试中添加覆盖。
 
 提交贡献即表示你同意以项目的 [MIT License](LICENSE) 发布该贡献。

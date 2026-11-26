@@ -1,36 +1,37 @@
 # GPUPulse（GPU 雷达）
 
 [![macOS 14+](https://img.shields.io/badge/macOS-14%2B-111111?logo=apple)](https://www.apple.com/macos/)
-[![Swift 5.9+](https://img.shields.io/badge/Swift-5.9%2B-F05138?logo=swift&logoColor=white)](https://www.swift.org/)
+[![MyGo v0.10.0](https://img.shields.io/badge/MyGo-v0.10.0-007C60)](https://github.com/egoist/mygo/tree/v0.10.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3DA639.svg)](LICENSE)
 
-GPUPulse 是一个原生 macOS 菜单栏小工具。点击顶部的 `GPU 空闲数/总数`，即可同时查看多台 SSH 服务器上每张 NVIDIA GPU 的状态，不再需要逐台登录执行 `nvidia-smi`。
+GPUPulse 是一个原生 macOS 菜单栏小工具。点击菜单栏的脉冲图标，即可同时查看多台 SSH 服务器上每张 NVIDIA GPU 的状态，不再需要逐台登录执行 `nvidia-smi`。
 
 它不会预置任何服务器，也不会把开发者的服务器信息放进应用。首次启动后，只需添加你自己 `~/.ssh/config` 中的 `Host` 别名。
 
 <p align="center">
-  <img src="docs/images/gpupulse-overview.jpg" width="420" alt="GPUPulse 菜单栏 GPU 监控界面">
+  <img src="docs/images/gpupulse-overview.jpg" width="410" alt="三台八卡服务器的监控面板">
+  <img src="docs/images/gpupulse-detail.png" width="410" alt="GPU 显存、功耗与计算进程详情">
   <br>
   <sub>界面展示使用模拟服务器数据</sub>
 </p>
 
-## 功能
+## 使用
 
-- 在菜单栏直接显示空闲 GPU 数量；
-- 同时刷新多台 SSH 服务器，单台失败不会阻塞其他服务器；
-- 显示利用率、显存、温度和功耗；
-- 悬停查看计算进程的用户、名称和 PID；
-- 15 秒、30 秒、1 分钟或 2 分钟自动刷新；
-- 原生 SwiftUI 界面，macOS 26 使用 Liquid Glass，旧系统自动回退到系统材质；
-- 不保存 SSH 密码、私钥或服务器 IP。
+- 点击菜单栏脉冲图标打开面板，悬停可查看空闲数，右键菜单栏图标可快速刷新或打开设置。可在设置中开启「菜单栏显示空闲数」。
+- 顶部单行总览直接呈现空闲/总数、三态比例细条与快捷筛选，无冗余嵌套卡片，整体面板宽度仅 356 pt。
+- 每台服务器以精密显卡槽位排布：空闲卡以翠绿底灯与卡号直观标识，占显存卡显示已用显存与纵向液位，运行中卡显示利用率与显存液位。悬停任意槽位可在底栏实时读取显存、温度与占用者；点击主机右侧 `空闲/总数` 可一键复制空闲卡 `CUDA_VISIBLE_DEVICES`。
+- 点击任意显卡进入紧凑详情页，支持 `←`/`→` 切换同机显卡，查看计算负载、显存、温度、功耗、延迟及计算进程，一键复制 `CUDA_VISIBLE_DEVICES` 或 `ssh` 登录命令。按 Esc 或点击返回键回到列表，⌘R 刷新，⌘Q 退出。
+- 进入设置，可从 `~/.ssh/config` 中的具体 Host 条目一键添加服务器，或手动填写别名。建议列表只扫描本地配置，添加后才开始查询。
+- 自动刷新可选 15 秒、30 秒、1 分钟或 2 分钟。各台服务器独立采样和退避重试，唤醒 Mac 时会立即刷新。
+- 连接失败时，面板保留上次数据及采样时间。悬停摘要和空闲筛选只统计仍然有效的快照。可单独重试某台服务器，自动重试的间隔上限为 2 分钟。
 
 ## 状态判定
 
 | 颜色 | 状态 | 含义 |
 | --- | --- | --- |
-| 绿色 | 空闲 | 利用率低、显存占用低，且没有计算进程 |
-| 橙色 | 已占用 | 利用率可能为 0，但已有进程或显存被明显占用 |
-| 红色 | 运行中 | GPU 利用率达到 10% 或以上 |
+| 翠绿 | 空闲 | 利用率低于 10%、显存占用低于 max(1 GiB, 5%)，且没有计算进程 |
+| 琥珀黄 | 已占用 | 利用率低于 10%，但已有计算进程或显存被明显占用 |
+| 玫瑰红 | 运行中 | GPU 利用率达到 10% 或以上 |
 
 ## 使用要求
 
@@ -48,32 +49,25 @@ GPUPulse 以 `BatchMode=yes` 调用系统自带的 `/usr/bin/ssh`，不会弹出
 2. 解压后把 `GPUPulse.app` 拖入“应用程序”；
 3. 启动应用，在设置中添加 SSH `Host` 别名。
 
+GitHub Releases 中的 1.1.0 是 SwiftUI 版，MyGo 版可使用当前分支的本地构建产物。
+
 当前公开安装包采用临时签名，尚未经过 Apple notarization。若 Gatekeeper 首次阻止启动，请在 Finder 中右键应用并选择“打开”。从源码构建不受此分发限制。
 
 若希望登录后自动启动，可将应用加入“系统设置 → 通用 → 登录项”。
 
 ## 从源码构建
 
-构建需要带 macOS 26 SDK 的 Xcode Command Line Tools。克隆仓库后运行：
+本分支采用纯 Go（`CGO_ENABLED=0`）+ MyGo v0.10.0 原生 UI 构建，配置保存在 `~/Library/Application Support/GPUPulse/config.json`。
+
+在当前仓库目录运行：
 
 ```bash
-git clone https://github.com/FlyoungOvO/GPUPulse.git
-cd GPUPulse
-./script/build_and_run.sh
+go test ./...
+CONFIGURATION=release ./script/build_and_run.sh --build
+open dist/GPUPulse.app
 ```
 
-生成的应用位于 `dist/GPUPulse.app`。其他常用命令：
-
-```bash
-# 构建并确认应用可以启动
-./script/build_and_run.sh --verify
-
-# 运行零第三方依赖的核心检查
-swift run GPUPulseCoreChecks
-
-# 构建 Release 版本
-CONFIGURATION=release ./script/build_and_run.sh
-```
+`./script/build_and_run.sh --verify` 会检查签名并单独启动一个空配置实例。`--preview` 可在独立窗口中查看实际监控面板，`--onboarding-preview` 使用内存中的设置体验首次配置流程。
 
 ## 隐私与安全
 
@@ -86,12 +80,10 @@ CONFIGURATION=release ./script/build_and_run.sh
 
 ## 项目结构
 
-```text
-Sources/
-├── GPUPulse/             # 菜单栏应用、视图、状态与 SSH 服务
-├── GPUPulseCore/         # 数据模型、主机校验与 nvidia-smi 解析
-└── GPUPulseCoreChecks/   # 无第三方依赖的核心检查器
-```
+- `main.go`、`views.go`、`settings.go` 创建菜单栏、监控面板和设置窗口。
+- `monitor.go` 调度刷新，管理每台服务器的快照、有效期和重试。
+- `ssh.go`、`remote.sh`、`gpu.go` 执行远程只读查询、解析结果并判定设备状态。
+- `config.go` 使用纯 Go 原子写入本地 JSON 配置，首次运行自动迁移旧版主机列表。`aliases.go` 从 SSH 配置提取候选别名。
 
 欢迎通过 Issue 报告问题或提出建议。提交代码前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
