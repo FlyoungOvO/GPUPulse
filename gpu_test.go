@@ -218,3 +218,16 @@ func TestLimitedBuffer(t *testing.T) {
 		t.Fatal(b)
 	}
 }
+
+func TestNvidiaDriverFaultDiagnostics(t *testing.T) {
+	resetOut := "__GPU_METRICS__\n0, GPU-a, NVIDIA RTX A6000, [N/A], 1, 49140, [GPU requires reset], [N/A], [N/A]\n__GPU_PROCESSES__\nGPU-a\t[N/A]\t?\t[N/A]\t[N/A]\n"
+	_, err := parseGPUs(resetOut)
+	if err == nil || !strings.Contains(err.Error(), "GPU requires reset") {
+		t.Fatalf("expected reset diagnostic, got: %v", err)
+	}
+	lostOut := "__GPU_METRICS__\n0, GPU-a, NVIDIA RTX A6000, [GPU is lost], [N/A], [N/A], [N/A], [N/A], [N/A]\n__GPU_PROCESSES__\n"
+	_, err = parseGPUs(lostOut)
+	if err == nil || !strings.Contains(err.Error(), "GPU is lost") {
+		t.Fatalf("expected gpu-lost diagnostic, got: %v", err)
+	}
+}

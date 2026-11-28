@@ -115,6 +115,22 @@ func metric(raw string) *float64 {
 	return &n
 }
 
+func nvidiaDiagnosticError(raw string) error {
+	lower := strings.ToLower(raw)
+	switch {
+	case strings.Contains(lower, "gpu requires reset"):
+		return errors.New("显卡异常（GPU requires reset），需重置驱动或重启服务器")
+	case strings.Contains(lower, "gpu is lost"):
+		return errors.New("显卡掉卡（GPU is lost），需重启服务器")
+	case strings.Contains(lower, "insufficient permissions"):
+		return errors.New("权限不足，无法读取完整 GPU 状态")
+	case strings.Contains(lower, "unknown error"):
+		return errors.New("NVIDIA 驱动返回 Unknown Error，请登录服务器检查 nvidia-smi")
+	default:
+		return nil
+	}
+}
+
 func parseGPUs(output string) ([]gpu, error) {
 	malformed := errors.New("服务器返回了无法识别的 nvidia-smi 数据")
 	if _, after, hasMarker := strings.Cut(output, "__GPU_METRICS__"); hasMarker {
@@ -122,7 +138,13 @@ func parseGPUs(output string) ([]gpu, error) {
 	}
 	cards, rows, complete := strings.Cut(output, "__GPU_PROCESSES__")
 	if !complete {
+		if diag := nvidiaDiagnosticError(output); diag != nil {
+			return nil, diag
+		}
 		return nil, errors.New("服务器未返回完整的进程查询结果")
+	}
+	if diag := nvidiaDiagnosticError(cards); diag != nil {
+		return nil, diag
 	}
 	byUUID := map[string][]process{}
 	for line := range strings.SplitSeq(rows, "\n") {
@@ -137,6 +159,9 @@ func parseGPUs(output string) ([]gpu, error) {
 		mem := metric(fields[4])
 		id := strings.TrimSpace(fields[0])
 		if id == "" || err != nil {
+			if diag := nvidiaDiagnosticError(rows); diag != nil {
+				return nil, diag
+			}
 			return nil, malformed
 		}
 		memory := -1
@@ -162,6 +187,9 @@ func parseGPUs(output string) ([]gpu, error) {
 		index, err := strconv.Atoi(fields[0])
 		util, used, total := metric(fields[3]), metric(fields[4]), metric(fields[5])
 		if err != nil || util == nil || used == nil || total == nil {
+			if err == nil && (strings.Contains(fields[3], "N/A") || strings.Contains(fields[3], "Not Supported")) {
+				return nil, errors.New("GPU 利用率不可用（nvidia-smi 返回 N/A），驱动可能异常")
+			}
 			return nil, malformed
 		}
 		processes := byUUID[fields[1]]
